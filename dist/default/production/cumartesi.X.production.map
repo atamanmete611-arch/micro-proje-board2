@@ -1,0 +1,88 @@
+MPLINK 5.08, LINKER
+Linker Map File - Created Sat Dec 27 16:31:26 2025
+
+                                 Section Info
+                  Section       Type    Address   Location Size(Bytes)
+                ---------  ---------  ---------  ---------  ---------
+                   .org_0       code   0x000000    program   0x0001e4
+                   .cinit    romdata   0x0000f2    program   0x000004
+.config_2007_BUILD/DEFAULT/PRODUCTION/NEWASMT       code   0x002007    program   0x000002
+
+
+
+                              Program Memory Usage 
+                               Start         End      
+                           ---------   ---------      
+                            0x000000    0x0000f3      
+                            0x002007    0x002007      
+            245 out of 8454 program addresses used, program memory utilization is 2%
+
+
+
+                              Symbols - Sorted by Name
+                     Name    Address   Location    Storage File                     
+                ---------  ---------  ---------  --------- ---------                
+                 ADC_WAIT   0x000058    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                 DELAY_MS   0x0000e9    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                      DL1   0x0000ea    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                      DL2   0x0000ec    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+           EKRAN_GUNCELLE   0x00004b    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                  FIX_MAX   0x000039    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                 GET_STEP   0x00006e    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                   GIT_AC   0x000048    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                GIT_KAPAT   0x000045    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                      H_L   0x0000bf    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                  LCD_CMD   0x0000ab    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                 LCD_DATA   0x0000b3    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                 LCD_INIT   0x000073    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+             LCD_SABITLER   0x00007e    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                     LOOP   0x000019    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                     MAIN   0x000001    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                 MOD_GECE   0x00003c    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+              MOTOR_ISLEM   0x00003e    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                   MOVE_M   0x000068    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                      O_L   0x0000cd    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                     O_L2   0x0000e2    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+             PRINT_2DIGIT   0x0000d9    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+             PRINT_3DIGIT   0x0000bb    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                STEP_BACK   0x000063    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                 STEP_FWD   0x00005e    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                      T_L   0x0000c6    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                     T_L2   0x0000db    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                WAIT_DONE   0x00005b    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+
+
+
+                              Symbols - Sorted by Address
+                     Name    Address   Location    Storage File                     
+                ---------  ---------  ---------  --------- ---------                
+                     MAIN   0x000001    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                     LOOP   0x000019    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                  FIX_MAX   0x000039    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                 MOD_GECE   0x00003c    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+              MOTOR_ISLEM   0x00003e    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                GIT_KAPAT   0x000045    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                   GIT_AC   0x000048    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+           EKRAN_GUNCELLE   0x00004b    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                 ADC_WAIT   0x000058    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                WAIT_DONE   0x00005b    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                 STEP_FWD   0x00005e    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                STEP_BACK   0x000063    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                   MOVE_M   0x000068    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                 GET_STEP   0x00006e    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                 LCD_INIT   0x000073    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+             LCD_SABITLER   0x00007e    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                  LCD_CMD   0x0000ab    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                 LCD_DATA   0x0000b3    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+             PRINT_3DIGIT   0x0000bb    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                      H_L   0x0000bf    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                      T_L   0x0000c6    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                      O_L   0x0000cd    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+             PRINT_2DIGIT   0x0000d9    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                     T_L2   0x0000db    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                     O_L2   0x0000e2    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                 DELAY_MS   0x0000e9    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                      DL1   0x0000ea    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+                      DL2   0x0000ec    program     static C:\Users\Mete\Desktop\cumartesi.X\newAsmTemplate.asm
+
+

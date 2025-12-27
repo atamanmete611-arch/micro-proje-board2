@@ -1,0 +1,888 @@
+MPASM 5.77                NEWASMTEMPLATE.ASM   12-27-2025  16:31:25         PAGE  1
+
+
+LOC  OBJECT CODE     LINE SOURCE TEXT
+  VALUE
+
+                      00001 ;====================================================================
+                      00002 ; PROJE: Home Automation - Board 2 (GOLD MASTER)
+                      00003 ; KAPSAM: 
+                      00004 ;   1. RA0 -> LDR (Gece Modu Kontrolü)
+                      00005 ;   2. RA1 -> SICAKLIK (Simulasyon)
+                      00006 ;   3. RA2 -> PERDE KONTROL (Manuel)
+                      00007 ;   4. LCD & STEP MOTOR AKTIF
+                      00008 ;====================================================================
+                      00009 
+                      00010     LIST P=16F877A
+                      00011     INCLUDE "P16F877A.INC"
+                      00001         LIST
+                      00002 
+                      00003 ;==========================================================================
+                      00004 ; Build date : Nov 22 2017
+                      00005 ;  MPASM PIC16F877A processor include
+                      00006 ; 
+                      00007 ;  (c) Copyright 1999-2017 Microchip Technology, All rights reserved
+                      00008 ;==========================================================================
+                      00009 
+                      00567         LIST
+                      00012 
+2007   3F32           00013     __CONFIG _FOSC_HS & _WDTE_OFF & _PWRTE_ON & _BOREN_OFF & _LVP_OFF & _CPD_OFF & _WRT_OFF & _CP_OFF
+                      00014 
+                      00015 ;====================================================================
+                      00016 ; DE???KENLER
+                      00017 ;====================================================================
+                      00018     CBLOCK 0x20
+  00000020            00019         CNT1, CNT2, CNT3    ; Gecikme sayaçlar?
+                      00020         
+  00000023            00021         PERDE_HEDEF         ; Gitmek istenen %
+  00000024            00022         PERDE_MEVCUT        ; O anki %
+  00000025            00023         ISIK_SEVIYESI       ; LDR De?eri
+  00000026            00024         SICAKLIK_VAL        ; S?cakl?k De?eri
+                      00025         
+  00000027            00026         STEP_INDEX          ; Motor Ad?m?
+                      00027         
+  00000028            00028         LCD_TEMP            ; Ekrana yazd?rma de?i?kenleri
+  00000029            00029         BCD_H, BCD_T, BCD_O
+                      00030         
+  0000002C            00031         ADC_TEMP            ; Geçici ADC saklay?c?
+                      00032     ENDC
+                      00033 
+                      00034 ;====================================================================
+                      00035 ; PIN AYARLARI
+                      00036 ;====================================================================
+                      00037 #DEFINE LCD_PORT PORTD   ; LCD Data D0-D7
+                      00038 #DEFINE RS PORTE, 0      ; LCD RS
+                      00039 #DEFINE EN PORTE, 1      ; LCD EN
+                      00040 
+                      00041     ORG 0x00
+0000   2???           00042     GOTO MAIN
+                      00043 
+MPASM 5.77                NEWASMTEMPLATE.ASM   12-27-2025  16:31:25         PAGE  2
+
+
+LOC  OBJECT CODE     LINE SOURCE TEXT
+  VALUE
+
+0001                  00044 MAIN
+                      00045     ; --- 1. PORT AYARLARI ---
+0001   1683 1303      00046     BANKSEL ADCON1
+                      00047     ; Sola Dayal? (ADFM=0), AN0-AN4 Analog (PCFG=0010)
+0003   3002           00048     MOVLW   b'00000010'
+Message[302]: Register in operand not in bank 0.  Ensure that bank bits are correct.
+0004   009F           00049     MOVWF   ADCON1
+                      00050     
+0005   1683 1303      00051     BANKSEL TRISA
+0007   30FF           00052     MOVLW   0xFF        ; PORTA Giri? (Sensörler)
+Message[302]: Register in operand not in bank 0.  Ensure that bank bits are correct.
+0008   0085           00053     MOVWF   TRISA
+                      00054     
+0009   1683 1303      00055     BANKSEL TRISB
+Message[302]: Register in operand not in bank 0.  Ensure that bank bits are correct.
+000B   0186           00056     CLRF    TRISB       ; Motor Ç?k??
+Message[302]: Register in operand not in bank 0.  Ensure that bank bits are correct.
+000C   0188           00057     CLRF    TRISD       ; LCD Data Ç?k??
+Message[302]: Register in operand not in bank 0.  Ensure that bank bits are correct.
+000D   0189           00058     CLRF    TRISE       ; LCD Kontrol Ç?k??
+                      00059     
+000E   1283 1303      00060     BANKSEL PORTA
+0010   0186           00061     CLRF    PORTB
+0011   0188           00062     CLRF    PORTD
+0012   0189           00063     CLRF    PORTE
+                      00064 
+                      00065     ; --- 2. DE???KENLER? SIFIRLA ---
+0013   01A4           00066     CLRF    PERDE_MEVCUT
+0014   01A7           00067     CLRF    STEP_INDEX
+0015   3019           00068     MOVLW   d'25'       ; Varsay?lan s?cakl?k 25C ba?las?n
+0016   00A6           00069     MOVWF   SICAKLIK_VAL
+                      00070 
+                      00071     ; --- 3. LCD AÇILI? ---
+0017   2???           00072     CALL    LCD_INIT
+0018   2???           00073     CALL    LCD_SABITLER
+                      00074 
+                      00075 ;====================================================================
+                      00076 ; ANA DÖNGÜ
+                      00077 ;====================================================================
+0019                  00078 LOOP
+                      00079     ; -------------------------------------------------------
+                      00080     ; ADIM 1: SICAKLIK OKUMA (RA1 / AN1) -- YEN? EKLEND?!
+                      00081     ; -------------------------------------------------------
+0019   3089           00082     MOVLW   b'10001001'     ; AN1 (Kanal 1) Seç, ADC Aç?k
+001A   009F           00083     MOVWF   ADCON0
+001B   2???           00084     CALL    ADC_WAIT
+                      00085     
+                      00086     ; Okunan de?eri (0-255) s?cakl??a (0-50C) dönü?tür
+                      00087     ; Formül: De?er / 5
+001C   081E           00088     MOVF    ADRESH, W
+001D   00AC           00089     MOVWF   ADC_TEMP
+                      00090     
+                      00091     ; Basit bölme i?lemi yerine yakla??k sa?a kayd?rma
+MPASM 5.77                NEWASMTEMPLATE.ASM   12-27-2025  16:31:25         PAGE  3
+
+
+LOC  OBJECT CODE     LINE SOURCE TEXT
+  VALUE
+
+001E   1003           00092     BCF     STATUS, C
+001F   0CAC           00093     RRF     ADC_TEMP, F     ; 2'ye böl
+0020   1003           00094     BCF     STATUS, C
+0021   0CAC           00095     RRF     ADC_TEMP, F     ; Tekrar 2'ye böl (Toplam 4'e bölündü)
+                      00096     
+0022   082C           00097     MOVF    ADC_TEMP, W
+0023   00A6           00098     MOVWF   SICAKLIK_VAL    ; S?cakl??? kaydet
+                      00099 
+                      00100     ; -------------------------------------------------------
+                      00101     ; ADIM 2: LDR OKUMA (RA0 / AN0)
+                      00102     ; -------------------------------------------------------
+0024   3081           00103     MOVLW   b'10000001'     ; AN0 (Kanal 0) Seç
+0025   009F           00104     MOVWF   ADCON0
+0026   2???           00105     CALL    ADC_WAIT
+0027   081E           00106     MOVF    ADRESH, W
+0028   00A5           00107     MOVWF   ISIK_SEVIYESI
+                      00108 
+                      00109     ; --- OTOMAT?K KAPATMA MANTI?I ---
+                      00110     ; E?er I??k < 60 ise (Karanl?k) -> ZORLA KAPAT
+0029   303C           00111     MOVLW   d'60'
+002A   0225           00112     SUBWF   ISIK_SEVIYESI, W
+002B   1C03           00113     BTFSS   STATUS, C       ; C=0 ise (Negatif sonuç, I??k < 60)
+002C   2???           00114     GOTO    MOD_GECE        ; Gece Moduna git
+                      00115 
+                      00116     ; -------------------------------------------------------
+                      00117     ; ADIM 3: PERDE KONTROL (RA2 / AN2) - GÜNDÜZ MODU
+                      00118     ; -------------------------------------------------------
+002D   3091           00119     MOVLW   b'10010001'     ; AN2 (Kanal 2) Seç
+002E   009F           00120     MOVWF   ADCON0
+002F   2???           00121     CALL    ADC_WAIT
+                      00122     
+                      00123     ; Pot de?erini %'ye çevir ( / 2.5 )
+0030   081E           00124     MOVF    ADRESH, W
+0031   00A3           00125     MOVWF   PERDE_HEDEF
+0032   1003           00126     BCF     STATUS, C
+0033   0CA3           00127     RRF     PERDE_HEDEF, F  ; 2'ye böl
+                      00128     
+                      00129     ; %100 S?n?rla
+0034   3064           00130     MOVLW   d'100'
+0035   0223           00131     SUBWF   PERDE_HEDEF, W
+0036   1803           00132     BTFSC   STATUS, C
+0037   2???           00133     GOTO    FIX_MAX
+0038   2???           00134     GOTO    MOTOR_ISLEM
+                      00135 
+0039                  00136 FIX_MAX
+0039   3064           00137     MOVLW   d'100'
+003A   00A3           00138     MOVWF   PERDE_HEDEF
+003B   2???           00139     GOTO    MOTOR_ISLEM
+                      00140 
+003C                  00141 MOD_GECE
+003C   3064           00142     MOVLW   d'100'          ; Gece ise Hedef %100
+003D   00A3           00143     MOVWF   PERDE_HEDEF
+                      00144 
+MPASM 5.77                NEWASMTEMPLATE.ASM   12-27-2025  16:31:25         PAGE  4
+
+
+LOC  OBJECT CODE     LINE SOURCE TEXT
+  VALUE
+
+003E                  00145 MOTOR_ISLEM
+                      00146     ; -------------------------------------------------------
+                      00147     ; ADIM 4: MOTOR HAREKET?
+                      00148     ; -------------------------------------------------------
+003E   0823           00149     MOVF    PERDE_HEDEF, W
+003F   0224           00150     SUBWF   PERDE_MEVCUT, W
+0040   1903           00151     BTFSC   STATUS, Z       ; E?itse dur
+0041   2???           00152     GOTO    EKRAN_GUNCELLE
+                      00153 
+0042   1C03           00154     BTFSS   STATUS, C       ; Mevcut < Hedef
+0043   2???           00155     GOTO    GIT_KAPAT
+0044   2???           00156     GOTO    GIT_AC
+                      00157 
+0045                  00158 GIT_KAPAT
+0045   2???           00159     CALL    STEP_FWD
+0046   0AA4           00160     INCF    PERDE_MEVCUT, F
+0047   2???           00161     GOTO    EKRAN_GUNCELLE
+                      00162 
+0048                  00163 GIT_AC
+0048   2???           00164     CALL    STEP_BACK
+0049   03A4           00165     DECF    PERDE_MEVCUT, F
+004A   2???           00166     GOTO    EKRAN_GUNCELLE
+                      00167 
+                      00168     ; -------------------------------------------------------
+                      00169     ; ADIM 5: EKRAN GÜNCELLEME
+                      00170     ; -------------------------------------------------------
+004B                  00171 EKRAN_GUNCELLE
+                      00172     ; --- SICAKLIK GÜNCELLE (Sat?r 1) ---
+004B   3082           00173     MOVLW   0x82            ; T:'den sonraki konuma git
+004C   2???           00174     CALL    LCD_CMD
+004D   0826           00175     MOVF    SICAKLIK_VAL, W
+004E   2???           00176     CALL    PRINT_2DIGIT    ; S?cakl??? yaz
+                      00177 
+                      00178     ; --- LDR GÜNCELLE (Sat?r 2 Ba?) ---
+004F   30C2           00179     MOVLW   0xC2            ; L:'den sonraki konum
+0050   2???           00180     CALL    LCD_CMD
+0051   0825           00181     MOVF    ISIK_SEVIYESI, W
+0052   2???           00182     CALL    PRINT_3DIGIT
+                      00183 
+                      00184     ; --- PERDE GÜNCELLE (Sat?r 2 Son) ---
+0053   30CB           00185     MOVLW   0xCB            ; C:'den sonraki konum
+0054   2???           00186     CALL    LCD_CMD
+0055   0824           00187     MOVF    PERDE_MEVCUT, W
+0056   2???           00188     CALL    PRINT_3DIGIT
+                      00189 
+0057   2???           00190     GOTO    LOOP
+                      00191 
+                      00192 ;====================================================================
+                      00193 ; ALT PROGRAMLAR
+                      00194 ;====================================================================
+0058                  00195 ADC_WAIT
+0058   3002           00196     MOVLW   d'2'            ; Kondansatör dolumu için bekle
+0059   2???           00197     CALL    DELAY_MS
+MPASM 5.77                NEWASMTEMPLATE.ASM   12-27-2025  16:31:25         PAGE  5
+
+
+LOC  OBJECT CODE     LINE SOURCE TEXT
+  VALUE
+
+005A   151F           00198     BSF     ADCON0, GO      ; Çevrimi ba?lat
+005B                  00199 WAIT_DONE
+005B   191F           00200     BTFSC   ADCON0, GO      ; Bitmesini bekle
+005C   2???           00201     GOTO    WAIT_DONE
+005D   0008           00202     RETURN
+                      00203 
+                      00204 ; --- Motor ---
+005E                  00205 STEP_FWD
+005E   0AA7           00206     INCF    STEP_INDEX, F
+005F   3003           00207     MOVLW   0x03
+0060   05A7           00208     ANDWF   STEP_INDEX, F
+0061   2???           00209     CALL    MOVE_M
+0062   0008           00210     RETURN
+                      00211 
+0063                  00212 STEP_BACK
+0063   03A7           00213     DECF    STEP_INDEX, F
+0064   3003           00214     MOVLW   0x03
+0065   05A7           00215     ANDWF   STEP_INDEX, F
+0066   2???           00216     CALL    MOVE_M
+0067   0008           00217     RETURN
+                      00218 
+0068                  00219 MOVE_M
+0068   0827           00220     MOVF    STEP_INDEX, W
+0069   2???           00221     CALL    GET_STEP
+006A   0086           00222     MOVWF   PORTB
+006B   300A           00223     MOVLW   d'10'           ; Motor H?z?
+006C   2???           00224     CALL    DELAY_MS
+006D   0008           00225     RETURN
+                      00226 
+006E                  00227 GET_STEP
+006E   0782           00228     ADDWF   PCL, F
+006F   3401           00229     RETLW   b'00000001'
+0070   3402           00230     RETLW   b'00000010'
+0071   3404           00231     RETLW   b'00000100'
+0072   3408           00232     RETLW   b'00001000'
+                      00233 
+                      00234 ; --- LCD ---
+0073                  00235 LCD_INIT
+0073   3064           00236     MOVLW   d'100'
+0074   2???           00237     CALL    DELAY_MS
+0075   3038           00238     MOVLW   0x38
+0076   2???           00239     CALL    LCD_CMD
+0077   300C           00240     MOVLW   0x0C
+0078   2???           00241     CALL    LCD_CMD
+0079   3001           00242     MOVLW   0x01
+007A   2???           00243     CALL    LCD_CMD
+007B   3006           00244     MOVLW   0x06
+007C   2???           00245     CALL    LCD_CMD
+007D   0008           00246     RETURN
+                      00247 
+007E                  00248 LCD_SABITLER
+                      00249     ; "T:xxC P:1013"
+007E   3080           00250     MOVLW   0x80
+MPASM 5.77                NEWASMTEMPLATE.ASM   12-27-2025  16:31:25         PAGE  6
+
+
+LOC  OBJECT CODE     LINE SOURCE TEXT
+  VALUE
+
+007F   2???           00251     CALL    LCD_CMD
+0080   3054           00252     MOVLW   'T'
+0081   2???           00253     CALL    LCD_DATA
+0082   303A           00254     MOVLW   ':'
+0083   2???           00255     CALL    LCD_DATA
+0084   3020           00256     MOVLW   ' '
+0085   2???           00257     CALL    LCD_DATA
+0086   3020           00258     MOVLW   ' '
+0087   2???           00259     CALL    LCD_DATA
+0088   3043           00260     MOVLW   'C'
+0089   2???           00261     CALL    LCD_DATA
+008A   3020           00262     MOVLW   ' '
+008B   2???           00263     CALL    LCD_DATA
+008C   3050           00264     MOVLW   'P'
+008D   2???           00265     CALL    LCD_DATA
+008E   303A           00266     MOVLW   ':'
+008F   2???           00267     CALL    LCD_DATA
+0090   3031           00268     MOVLW   '1'
+0091   2???           00269     CALL    LCD_DATA
+0092   3030           00270     MOVLW   '0'
+0093   2???           00271     CALL    LCD_DATA
+0094   3031           00272     MOVLW   '1'
+0095   2???           00273     CALL    LCD_DATA
+0096   3033           00274     MOVLW   '3'
+0097   2???           00275     CALL    LCD_DATA
+                      00276     
+                      00277     ; "L:xxx C:xxx%"
+0098   30C0           00278     MOVLW   0xC0
+0099   2???           00279     CALL    LCD_CMD
+009A   304C           00280     MOVLW   'L'
+009B   2???           00281     CALL    LCD_DATA
+009C   303A           00282     MOVLW   ':'
+009D   2???           00283     CALL    LCD_DATA
+009E   3020           00284     MOVLW   ' '
+009F   2???           00285     CALL    LCD_DATA
+00A0   3020           00286     MOVLW   ' '
+00A1   2???           00287     CALL    LCD_DATA
+00A2   3020           00288     MOVLW   ' '
+00A3   2???           00289     CALL    LCD_DATA
+00A4   3020           00290     MOVLW   ' '
+00A5   2???           00291     CALL    LCD_DATA
+00A6   3043           00292     MOVLW   'C'
+00A7   2???           00293     CALL    LCD_DATA
+00A8   303A           00294     MOVLW   ':'
+00A9   2???           00295     CALL    LCD_DATA
+00AA   0008           00296     RETURN
+                      00297 
+00AB                  00298 LCD_CMD
+00AB   0088           00299     MOVWF   LCD_PORT
+00AC   1009           00300     BCF     RS
+00AD   1489           00301     BSF     EN
+00AE   0000           00302     NOP
+00AF   1089           00303     BCF     EN
+MPASM 5.77                NEWASMTEMPLATE.ASM   12-27-2025  16:31:25         PAGE  7
+
+
+LOC  OBJECT CODE     LINE SOURCE TEXT
+  VALUE
+
+00B0   3002           00304     MOVLW   d'2'
+00B1   2???           00305     CALL    DELAY_MS
+00B2   0008           00306     RETURN
+                      00307 
+00B3                  00308 LCD_DATA
+00B3   0088           00309     MOVWF   LCD_PORT
+00B4   1409           00310     BSF     RS
+00B5   1489           00311     BSF     EN
+00B6   0000           00312     NOP
+00B7   1089           00313     BCF     EN
+00B8   3001           00314     MOVLW   d'1'
+00B9   2???           00315     CALL    DELAY_MS
+00BA   0008           00316     RETURN
+                      00317 
+00BB                  00318 PRINT_3DIGIT
+00BB   00A8           00319     MOVWF   LCD_TEMP
+00BC   01A9           00320     CLRF    BCD_H
+00BD   01AA           00321     CLRF    BCD_T
+00BE   01AB           00322     CLRF    BCD_O
+00BF   3064           00323 H_L MOVLW   d'100'
+00C0   0228           00324     SUBWF   LCD_TEMP, W
+00C1   1C03           00325     BTFSS   STATUS, C
+00C2   2???           00326     GOTO    T_L
+00C3   00A8           00327     MOVWF   LCD_TEMP
+00C4   0AA9           00328     INCF    BCD_H, F
+00C5   2???           00329     GOTO    H_L
+00C6   300A           00330 T_L MOVLW   d'10'
+00C7   0228           00331     SUBWF   LCD_TEMP, W
+00C8   1C03           00332     BTFSS   STATUS, C
+00C9   2???           00333     GOTO    O_L
+00CA   00A8           00334     MOVWF   LCD_TEMP
+00CB   0AAA           00335     INCF    BCD_T, F
+00CC   2???           00336     GOTO    T_L
+00CD   0828           00337 O_L MOVF    LCD_TEMP, W
+00CE   00AB           00338     MOVWF   BCD_O
+                      00339     
+00CF   0829           00340     MOVF    BCD_H, W
+00D0   3E30           00341     ADDLW   '0'
+00D1   2???           00342     CALL    LCD_DATA
+00D2   082A           00343     MOVF    BCD_T, W
+00D3   3E30           00344     ADDLW   '0'
+00D4   2???           00345     CALL    LCD_DATA
+00D5   082B           00346     MOVF    BCD_O, W
+00D6   3E30           00347     ADDLW   '0'
+00D7   2???           00348     CALL    LCD_DATA
+00D8   0008           00349     RETURN
+                      00350 
+00D9                  00351 PRINT_2DIGIT
+00D9   00A8           00352     MOVWF   LCD_TEMP
+00DA   01AA           00353     CLRF    BCD_T
+00DB   300A           00354 T_L2 MOVLW  d'10'
+00DC   0228           00355     SUBWF   LCD_TEMP, W
+00DD   1C03           00356     BTFSS   STATUS, C
+MPASM 5.77                NEWASMTEMPLATE.ASM   12-27-2025  16:31:25         PAGE  8
+
+
+LOC  OBJECT CODE     LINE SOURCE TEXT
+  VALUE
+
+00DE   2???           00357     GOTO    O_L2
+00DF   00A8           00358     MOVWF   LCD_TEMP
+00E0   0AAA           00359     INCF    BCD_T, F
+00E1   2???           00360     GOTO    T_L2
+00E2                  00361 O_L2
+00E2   082A           00362     MOVF    BCD_T, W
+00E3   3E30           00363     ADDLW   '0'
+00E4   2???           00364     CALL    LCD_DATA
+00E5   0828           00365     MOVF    LCD_TEMP, W
+00E6   3E30           00366     ADDLW   '0'
+00E7   2???           00367     CALL    LCD_DATA
+00E8   0008           00368     RETURN
+                      00369 
+00E9                  00370 DELAY_MS
+00E9   00A2           00371     MOVWF   CNT3
+00EA   30FA           00372 DL1 MOVLW   d'250'
+00EB   00A0           00373     MOVWF   CNT1
+00EC   0000           00374 DL2 NOP
+00ED   0BA0           00375     DECFSZ  CNT1, F
+00EE   2???           00376     GOTO    DL2
+00EF   0BA2           00377     DECFSZ  CNT3, F
+00F0   2???           00378     GOTO    DL1
+00F1   0008           00379     RETURN
+                      00380 
+3F32                  00381     END
+MPASM 5.77                NEWASMTEMPLATE.ASM   12-27-2025  16:31:25         PAGE  9
+
+
+SYMBOL TABLE
+  LABEL                             VALUE 
+
+ACKDT                             00000005
+ACKEN                             00000004
+ACKSTAT                           00000006
+ADCON0                            0000001F
+ADCON1                            0000009F
+ADCS0                             00000006
+ADCS1                             00000007
+ADCS2                             00000006
+ADC_TEMP                          0000002C
+ADC_WAIT                          00000058
+ADDEN                             00000003
+ADFM                              00000007
+ADIE                              00000006
+ADIF                              00000006
+ADON                              00000000
+ADRESH                            0000001E
+ADRESL                            0000009E
+BCD_H                             00000029
+BCD_O                             0000002B
+BCD_T                             0000002A
+BCLIE                             00000003
+BCLIF                             00000003
+BF                                00000000
+BRGH                              00000002
+C                                 00000000
+C1INV                             00000004
+C1OUT                             00000006
+C2INV                             00000005
+C2OUT                             00000007
+CCP1CON                           00000017
+CCP1IE                            00000002
+CCP1IF                            00000002
+CCP1M0                            00000000
+CCP1M1                            00000001
+CCP1M2                            00000002
+CCP1M3                            00000003
+CCP1X                             00000005
+CCP1Y                             00000004
+CCP2CON                           0000001D
+CCP2IE                            00000000
+CCP2IF                            00000000
+CCP2M0                            00000000
+CCP2M1                            00000001
+CCP2M2                            00000002
+CCP2M3                            00000003
+CCP2X                             00000005
+CCP2Y                             00000004
+CCPR1                             00000015
+CCPR1H                            00000016
+CCPR1L                            00000015
+CCPR2                             0000001B
+CCPR2H                            0000001C
+CCPR2L                            0000001B
+MPASM 5.77                NEWASMTEMPLATE.ASM   12-27-2025  16:31:25         PAGE 10
+
+
+SYMBOL TABLE
+  LABEL                             VALUE 
+
+CHS0                              00000003
+CHS1                              00000004
+CHS2                              00000005
+CIS                               00000003
+CKE                               00000006
+CKP                               00000004
+CM0                               00000000
+CM1                               00000001
+CM2                               00000002
+CMCON                             0000009C
+CMIE                              00000006
+CMIF                              00000006
+CNT1                              00000020
+CNT2                              00000021
+CNT3                              00000022
+CREN                              00000004
+CSRC                              00000007
+CVR0                              00000000
+CVR1                              00000001
+CVR2                              00000002
+CVR3                              00000003
+CVRCON                            0000009D
+CVREN                             00000007
+CVROE                             00000006
+CVRR                              00000005
+D                                 00000005
+DATA_ADDRESS                      00000005
+DC                                00000001
+DELAY_MS                          000000E9
+DL1                               000000EA
+DL2                               000000EC
+D_A                               00000005
+D_NOT_A                           00000005
+EEADR                             0000010D
+EEADRH                            0000010F
+EECON1                            0000018C
+EECON2                            0000018D
+EEDATA                            0000010C
+EEDATH                            0000010E
+EEIE                              00000004
+EEIF                              00000004
+EEPGD                             00000007
+EKRAN_GUNCELLE                    0000004B
+EN                                PORTE, 1
+F                                 00000001
+FERR                              00000002
+FIX_MAX                           00000039
+FSR                               00000004
+GCEN                              00000007
+GET_STEP                          0000006E
+GIE                               00000007
+GIT_AC                            00000048
+GIT_KAPAT                         00000045
+MPASM 5.77                NEWASMTEMPLATE.ASM   12-27-2025  16:31:25         PAGE 11
+
+
+SYMBOL TABLE
+  LABEL                             VALUE 
+
+GO                                00000002
+GO_DONE                           00000002
+GO_NOT_DONE                       00000002
+H_L                               000000BF
+I2C_DATA                          00000005
+I2C_READ                          00000002
+I2C_START                         00000003
+I2C_STOP                          00000004
+IBF                               00000007
+IBOV                              00000005
+INDF                              00000000
+INTCON                            0000000B
+INTE                              00000004
+INTEDG                            00000006
+INTF                              00000001
+IRP                               00000007
+ISIK_SEVIYESI                     00000025
+LCD_CMD                           000000AB
+LCD_DATA                          000000B3
+LCD_INIT                          00000073
+LCD_PORT                          PORTD
+LCD_SABITLER                      0000007E
+LCD_TEMP                          00000028
+LOOP                              00000019
+MAIN                              00000001
+MOD_GECE                          0000003C
+MOTOR_ISLEM                       0000003E
+MOVE_M                            00000068
+NOT_A                             00000005
+NOT_ADDRESS                       00000005
+NOT_BO                            00000000
+NOT_BOR                           00000000
+NOT_DONE                          00000002
+NOT_PD                            00000003
+NOT_POR                           00000001
+NOT_RBPU                          00000007
+NOT_RC8                           00000006
+NOT_T1SYNC                        00000002
+NOT_TO                            00000004
+NOT_TX8                           00000006
+NOT_W                             00000002
+NOT_WRITE                         00000002
+OBF                               00000006
+OERR                              00000001
+OPTION_REG                        00000081
+O_L                               000000CD
+O_L2                              000000E2
+P                                 00000004
+PCFG0                             00000000
+PCFG1                             00000001
+PCFG2                             00000002
+PCFG3                             00000003
+PCL                               00000002
+MPASM 5.77                NEWASMTEMPLATE.ASM   12-27-2025  16:31:25         PAGE 12
+
+
+SYMBOL TABLE
+  LABEL                             VALUE 
+
+PCLATH                            0000000A
+PCON                              0000008E
+PEIE                              00000006
+PEN                               00000002
+PERDE_HEDEF                       00000023
+PERDE_MEVCUT                      00000024
+PIE1                              0000008C
+PIE2                              0000008D
+PIR1                              0000000C
+PIR2                              0000000D
+PORTA                             00000005
+PORTB                             00000006
+PORTC                             00000007
+PORTD                             00000008
+PORTE                             00000009
+PR2                               00000092
+PRINT_2DIGIT                      000000D9
+PRINT_3DIGIT                      000000BB
+PS0                               00000000
+PS1                               00000001
+PS2                               00000002
+PSA                               00000003
+PSPIE                             00000007
+PSPIF                             00000007
+PSPMODE                           00000004
+R                                 00000002
+RA0                               00000000
+RA1                               00000001
+RA2                               00000002
+RA3                               00000003
+RA4                               00000004
+RA5                               00000005
+RB0                               00000000
+RB1                               00000001
+RB2                               00000002
+RB3                               00000003
+RB4                               00000004
+RB5                               00000005
+RB6                               00000006
+RB7                               00000007
+RBIE                              00000003
+RBIF                              00000000
+RC0                               00000000
+RC1                               00000001
+RC2                               00000002
+RC3                               00000003
+RC4                               00000004
+RC5                               00000005
+RC6                               00000006
+RC7                               00000007
+RC8_9                             00000006
+RC9                               00000006
+RCD8                              00000000
+MPASM 5.77                NEWASMTEMPLATE.ASM   12-27-2025  16:31:25         PAGE 13
+
+
+SYMBOL TABLE
+  LABEL                             VALUE 
+
+RCEN                              00000003
+RCIE                              00000005
+RCIF                              00000005
+RCREG                             0000001A
+RCSTA                             00000018
+RD                                00000000
+RD0                               00000000
+RD1                               00000001
+RD2                               00000002
+RD3                               00000003
+RD4                               00000004
+RD5                               00000005
+RD6                               00000006
+RD7                               00000007
+RE0                               00000000
+RE1                               00000001
+RE2                               00000002
+READ_WRITE                        00000002
+RP0                               00000005
+RP1                               00000006
+RS                                PORTE, 0
+RSEN                              00000001
+RX9                               00000006
+RX9D                              00000000
+R_NOT_W                           00000002
+R_W                               00000002
+S                                 00000003
+SEN                               00000000
+SICAKLIK_VAL                      00000026
+SMP                               00000007
+SPBRG                             00000099
+SPEN                              00000007
+SREN                              00000005
+SSPADD                            00000093
+SSPBUF                            00000013
+SSPCON                            00000014
+SSPCON2                           00000091
+SSPEN                             00000005
+SSPIE                             00000003
+SSPIF                             00000003
+SSPM0                             00000000
+SSPM1                             00000001
+SSPM2                             00000002
+SSPM3                             00000003
+SSPOV                             00000006
+SSPSTAT                           00000094
+STATUS                            00000003
+STEP_BACK                         00000063
+STEP_FWD                          0000005E
+STEP_INDEX                        00000027
+SYNC                              00000004
+T0CS                              00000005
+T0IE                              00000005
+MPASM 5.77                NEWASMTEMPLATE.ASM   12-27-2025  16:31:25         PAGE 14
+
+
+SYMBOL TABLE
+  LABEL                             VALUE 
+
+T0IF                              00000002
+T0SE                              00000004
+T1CKPS0                           00000004
+T1CKPS1                           00000005
+T1CON                             00000010
+T1INSYNC                          00000002
+T1OSCEN                           00000003
+T1SYNC                            00000002
+T2CKPS0                           00000000
+T2CKPS1                           00000001
+T2CON                             00000012
+TMR0                              00000001
+TMR0IE                            00000005
+TMR0IF                            00000002
+TMR1                              0000000E
+TMR1CS                            00000001
+TMR1H                             0000000F
+TMR1IE                            00000000
+TMR1IF                            00000000
+TMR1L                             0000000E
+TMR1ON                            00000000
+TMR2                              00000011
+TMR2IE                            00000001
+TMR2IF                            00000001
+TMR2ON                            00000002
+TOUTPS0                           00000003
+TOUTPS1                           00000004
+TOUTPS2                           00000005
+TOUTPS3                           00000006
+TRISA                             00000085
+TRISA0                            00000000
+TRISA1                            00000001
+TRISA2                            00000002
+TRISA3                            00000003
+TRISA4                            00000004
+TRISA5                            00000005
+TRISB                             00000086
+TRISB0                            00000000
+TRISB1                            00000001
+TRISB2                            00000002
+TRISB3                            00000003
+TRISB4                            00000004
+TRISB5                            00000005
+TRISB6                            00000006
+TRISB7                            00000007
+TRISC                             00000087
+TRISC0                            00000000
+TRISC1                            00000001
+TRISC2                            00000002
+TRISC3                            00000003
+TRISC4                            00000004
+TRISC5                            00000005
+TRISC6                            00000006
+MPASM 5.77                NEWASMTEMPLATE.ASM   12-27-2025  16:31:25         PAGE 15
+
+
+SYMBOL TABLE
+  LABEL                             VALUE 
+
+TRISC7                            00000007
+TRISD                             00000088
+TRISD0                            00000000
+TRISD1                            00000001
+TRISD2                            00000002
+TRISD3                            00000003
+TRISD4                            00000004
+TRISD5                            00000005
+TRISD6                            00000006
+TRISD7                            00000007
+TRISE                             00000089
+TRISE0                            00000000
+TRISE1                            00000001
+TRISE2                            00000002
+TRMT                              00000001
+TX8_9                             00000006
+TX9                               00000006
+TX9D                              00000000
+TXD8                              00000000
+TXEN                              00000005
+TXIE                              00000004
+TXIF                              00000004
+TXREG                             00000019
+TXSTA                             00000098
+T_L                               000000C6
+T_L2                              000000DB
+UA                                00000001
+W                                 00000000
+WAIT_DONE                         0000005B
+WCOL                              00000007
+WR                                00000001
+WREN                              00000002
+WRERR                             00000003
+Z                                 00000002
+_BODEN_OFF                        00003FBF
+_BODEN_ON                         00003FFF
+_BOREN_OFF                        00003FBF
+_BOREN_ON                         00003FFF
+_CONFIG                           00002007
+_CPD_OFF                          00003FFF
+_CPD_ON                           00003EFF
+_CP_ALL                           00001FFF
+_CP_OFF                           00003FFF
+_CP_ON                            00001FFF
+_DEBUG_OFF                        00003FFF
+_DEBUG_ON                         000037FF
+_DEVID1                           00002006
+_FOSC_EXTRC                       00003FFF
+_FOSC_HS                          00003FFE
+_FOSC_LP                          00003FFC
+_FOSC_XT                          00003FFD
+_HS_OSC                           00003FFE
+_IDLOC0                           00002000
+MPASM 5.77                NEWASMTEMPLATE.ASM   12-27-2025  16:31:25         PAGE 16
+
+
+SYMBOL TABLE
+  LABEL                             VALUE 
+
+_IDLOC1                           00002001
+_IDLOC2                           00002002
+_IDLOC3                           00002003
+_LP_OSC                           00003FFC
+_LVP_OFF                          00003F7F
+_LVP_ON                           00003FFF
+_PWRTE_OFF                        00003FFF
+_PWRTE_ON                         00003FF7
+_RC_OSC                           00003FFF
+_WDTE_OFF                         00003FFB
+_WDTE_ON                          00003FFF
+_WDT_OFF                          00003FFB
+_WDT_ON                           00003FFF
+_WRT_1FOURTH                      00003BFF
+_WRT_256                          00003DFF
+_WRT_HALF                         000039FF
+_WRT_OFF                          00003FFF
+_XT_OSC                           00003FFD
+__16F877A                         00000001
+
+Errors   :     0
+Warnings :     0 reported,     0 suppressed
+Messages :     5 reported,     0 suppressed
+
+
